@@ -1,9 +1,12 @@
-# Publishes a new version: Actions > Release > Run workflow.
+# Publishes a new version when a pull request labelled release:patch, release:minor
+# or release:major is merged. Can also be started by hand.
 # Builds and tests all packages with the new version first. Only if that succeeds
-# is the version committed to main, tagged and released.
+# is the version tagged and released.
 name: Release
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       bump:
@@ -25,19 +28,26 @@ jobs:
   version:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
-      version: ${{ steps.bump.outputs.version }}
+      version: ${{ steps.next.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: bump
+        with:
+          fetch-depth: 0 # all tags and commits
+      - id: next
         env:
           BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(./packaging/bump-version.sh "$BUMP")
+          version=$(./.github/scripts/next-version.sh "$BUMP")
           echo "version=$version" >>"$GITHUB_OUTPUT"
 
   packages:
     needs: version
+    if: needs.version.outputs.version
     uses: ./.github/workflows/packages.yml
     with:
       version: ${{ needs.version.outputs.version }}
@@ -55,19 +65,24 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      # Fails without changing anything if main has moved on in the meantime.
-      - name: Commit and tag the version
+      # The version only exists in the tag. Nothing is pushed to main, where the
+      # rule "Require release label" would reject it.
+      - name: Tag the version
         run: |
-          ./packaging/bump-version.sh "$VERSION"
+          ./packaging/set-version.sh "$VERSION"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "Release v$VERSION" packaging/PKGBUILD
           git tag "v$VERSION"
-          git push --atomic origin HEAD:main "v$VERSION"
+          git push origin "v$VERSION"
       # No --generate-notes: it would list account names.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" dist/* --verify-tag --title "v$VERSION" \
-              --notes "Packages for Arch, Debian/Ubuntu and Fedora. See the README for installation."
+          if ! gh release create "v$VERSION" dist/* --verify-tag --title "v$VERSION" \
+              --notes "Packages for Arch, Debian/Ubuntu and Fedora. See the README for installation."; then
+              # Without the tag, the next run can try this version again.
+              git push --delete origin "v$VERSION"
+              exit 1
+          fi
