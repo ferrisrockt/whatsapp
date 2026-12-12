@@ -19,8 +19,14 @@ need() {
 
 build_arch() {
     command -v makepkg >/dev/null || die "makepkg not found. This package can only be built on Arch."
+    # makepkg records the folder it runs in and the packager. Building a copy under
+    # /tmp keeps the user name and home directory out of the package.
+    local copy=$work/project
+    mkdir "$copy"
+    cp -r "$project"/{Containerfile,LICENSE,README.md,whatsapp.sh,files,packaging} "$copy"
     # Podman is only needed at runtime, hence --nodeps.
-    (cd "$here" && PKGDEST=$dist BUILDDIR=$work makepkg --force --nodeps)
+    (cd "$copy/packaging" && PACKAGER="Unknown Packager" PKGDEST=$dist BUILDDIR=$work/build \
+        makepkg --force --nodeps)
 }
 
 build_deb() {
@@ -34,11 +40,10 @@ build_deb() {
 Package: $pkgname
 Version: $pkgver-$pkgrel
 Architecture: all
-Maintainer: ${MAINTAINER:-Local build <root@localhost>}
+Maintainer: The whatsapp-web-container authors <root@localhost>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Section: net
 Priority: optional
-Homepage: $url
 Depends: bash, podman | docker.io | docker-ce
 Recommends: libnotify-bin, xauth
 Description: $pkgdesc
@@ -53,7 +58,7 @@ CONTROL
 build_rpm() {
     need rpmbuild rpm-tools rpm rpm-build
     rpmbuild -bb \
-        --define "_topdir $work/rpm" --define "_rpmdir $dist" \
+        --define "_topdir $work/rpm" --define "_rpmdir $dist" --define "_buildhost localhost" \
         --define "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" \
         --define "project $project" --define "pkgver $pkgver" \
         --define "pkgrel $pkgrel" --define "pkgdesc $pkgdesc" \
