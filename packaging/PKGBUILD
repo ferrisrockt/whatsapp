@@ -1,0 +1,20 @@
+# Build and install, from this folder: makepkg -si
+#
+# The package contains the build recipe, not the finished image. The image is
+# built on first start because Podman stores images per user.
+#
+# build.sh reads the name, version and description for all packages from here.
+pkgname=whatsapp-web-container
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='WhatsApp Web as a standalone window in a Podman container'
+arch=('any')
+url='https://github.com/ferrisrockt/whatsapp'
+license=('MIT')
+depends=('bash' 'podman')
+optdepends=('libnotify: notifications when started from the application menu'
+            'xorg-xauth: access to the display on X11')
+
+package() {
+    bash "$startdir/install.sh" "$pkgdir"
+}
