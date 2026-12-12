@@ -51,16 +51,19 @@ jobs:
               chown -R builder .
             build: runuser -u builder -- ./packaging/build.sh arch
             install: pacman -U --noconfirm dist/*.pkg.tar.zst
+            dump: bsdtar -xOf dist/*.pkg.tar.zst
           - format: deb
             container: debian:stable
             prepare: apt-get update
             build: ./packaging/build.sh deb
             install: apt-get install -y ./dist/*.deb
+            dump: dpkg-deb --info dist/*.deb && dpkg-deb --fsys-tarfile dist/*.deb
           - format: rpm
             container: fedora:latest
             prepare: dnf install -y rpm-build
             build: ./packaging/build.sh rpm
             install: dnf install -y ./dist/*.rpm
+            dump: rpm -qpi dist/*.rpm && rpm2cpio dist/*.rpm
     name: build (${{ matrix.format }})
     runs-on: ubuntu-latest
     container: ${{ matrix.container }}
@@ -70,6 +73,16 @@ jobs:
         run: ${{ matrix.prepare }}
       - name: Build
         run: ${{ matrix.build }}
+      - name: Check that the package contains no account name or local path
+        run: |
+          { ${{ matrix.dump }}; } >/tmp/dump
+          # Make sure the contents really were unpacked.
+          grep -qaF 'The whatsapp-web-container authors' /tmp/dump
+          # /home/app is the home directory inside the image.
+          if grep -aoiE "$GITHUB_REPOSITORY_OWNER|/home/[[:alnum:]_.-]+" /tmp/dump | grep -vxF /home/app; then
+              echo "::error::The package contains the account name or a local path."
+              exit 1
+          fi
       - name: Install with dependencies and run
         run: |
           ${{ matrix.install }}
