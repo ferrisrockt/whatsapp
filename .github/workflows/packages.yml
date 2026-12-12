@@ -1,10 +1,16 @@
 # Builds the Arch, Debian and RPM packages on every push.
-# Pushing a tag such as v1.0.0 also publishes them as a release.
+# release.yml calls this with the new version before publishing it.
 name: Packages
 
 on:
   push:
+    branches: ['**']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Package version, by default the one in PKGBUILD
+        type: string
 
 permissions:
   contents: read
@@ -26,14 +32,6 @@ jobs:
         run: |
           if git grep -niF -e "$GITHUB_REPOSITORY_OWNER"; then
               echo "::error::The sources contain the account name."
-              exit 1
-          fi
-      - name: Check that the tag matches the package version
-        if: github.ref_type == 'tag'
-        run: |
-          source packaging/PKGBUILD
-          if [[ $GITHUB_REF_NAME != "v$pkgver" ]]; then
-              echo "::error::Tag $GITHUB_REF_NAME does not match version $pkgver in packaging/PKGBUILD."
               exit 1
           fi
 
@@ -69,6 +67,11 @@ jobs:
     container: ${{ matrix.container }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set the version
+        if: inputs.version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: ./packaging/bump-version.sh "$VERSION"
       - name: Prepare
         run: ${{ matrix.prepare }}
       - name: Build
@@ -92,24 +95,3 @@ jobs:
           name: package-${{ matrix.format }}
           path: dist/*
           if-no-files-found: error
-
-  release:
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
-    needs: [lint, build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: dist
-          merge-multiple: true
-      # No --generate-notes: it would list account names.
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
-              --title "$GITHUB_REF_NAME" \
-              --notes "Packages for Arch, Debian/Ubuntu and Fedora. See the README for installation."
