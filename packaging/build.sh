@@ -27,6 +27,8 @@ build_deb() {
     need dpkg-deb dpkg dpkg dpkg
     local root=$work/deb
     bash "$here/install.sh" "$root"
+    # Debian expects the license under this name.
+    install -Dm644 "$project/LICENSE" "$root/usr/share/doc/$pkgname/copyright"
     install -d -m 755 "$root/DEBIAN"
     cat >"$root/DEBIAN/control" <<CONTROL
 Package: $pkgname
@@ -36,6 +38,7 @@ Maintainer: ${MAINTAINER:-Local build <root@localhost>}
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Section: net
 Priority: optional
+Homepage: $url
 Depends: bash, podman | docker.io | docker-ce
 Recommends: libnotify-bin, xauth
 Description: $pkgdesc

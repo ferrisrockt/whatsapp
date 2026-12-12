@@ -12,6 +12,7 @@ install -Dm755 "$project/whatsapp.sh" -t "$share/whatsapp-web"
 install -Dm644 "$project/Containerfile" -t "$share/whatsapp-web"
 install -Dm644 "$project"/files/* -t "$share/whatsapp-web/files"
 install -Dm644 "$project/README.md" -t "$share/doc/whatsapp-web-container"
+install -Dm644 "$project/LICENSE" -t "$share/licenses/whatsapp-web-container"
 install -Dm644 "$here/whatsapp-web.desktop" -t "$share/applications"
 install -Dm644 "$here/whatsapp-web.svg" -t "$share/icons/hicolor/scalable/apps"
 

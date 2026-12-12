@@ -114,3 +114,9 @@ With Docker, use the same commands with `docker` but without `--userns=keep-id`.
 - **No desktop window on X11:** Run `xhost +SI:localuser:$(id -un)` and start again.
 - **"Another container is already using this profile":** A second container is running with the same volume. `podman ps` shows it.
 - **Anything else:** `./whatsapp.sh logs`
+
+## License
+
+[MIT](LICENSE). This covers the files in this repository, not the software installed in the image.
+
+This is an unofficial project and is not affiliated with WhatsApp or Meta.

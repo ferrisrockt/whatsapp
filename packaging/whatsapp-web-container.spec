@@ -3,8 +3,8 @@ Name:       whatsapp-web-container
 Version:    %{pkgver}
 Release:    %{pkgrel}
 Summary:    %{pkgdesc}
-# No license has been chosen yet. Set one before distributing the package.
-License:    Unspecified
+License:    MIT
+URL:        https://github.com/ferrisrockt/whatsapp
 BuildArch:  noarch
 
 Requires:   bash
@@ -26,3 +26,4 @@ bash "%{project}/packaging/install.sh" "%{buildroot}"
 /usr/share/applications/whatsapp-web.desktop
 /usr/share/icons/hicolor/scalable/apps/whatsapp-web.svg
 %doc /usr/share/doc/whatsapp-web-container
+%license /usr/share/licenses/whatsapp-web-container
