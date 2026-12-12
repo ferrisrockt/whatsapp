@@ -41,13 +41,23 @@ The folder `~/WhatsApp` appears in the container as `Downloads`. Downloads end u
 
 ## Updating
 
-The Firefox in the image does not update itself. Run this regularly and restart WhatsApp afterwards:
+Firefox is part of the image and is kept up to date automatically:
+
+1. WhatsApp starts right away with the image you have.
+2. If the Firefox in it is older than 14 days, a new image is built in the background. This takes a few minutes.
+3. A notification tells you when the update is ready. It is used the next time you start WhatsApp, and the old image is then removed.
+
+You stay logged in. If the update fails, for example without an internet connection, WhatsApp keeps working and the next start tries again. The details are in `~/.local/state/whatsapp-web/update.log`.
+
+To change the number of days, set `WA_UPDATE_DAYS` (see [Settings](#settings)). `0` turns automatic updates off.
+
+To update right now, run this and restart WhatsApp afterwards:
 
 ```bash
 ./whatsapp.sh update
 ```
 
-Old images keep using disk space. `podman image prune` removes untagged images that are no longer in use.
+The age is only checked on start. If WhatsApp runs for weeks without a restart, for example on a server, update it by hand.
 
 ## Settings
 
@@ -56,6 +66,7 @@ Permanently in `~/.config/whatsapp-web.conf`, one setting per line and without q
 ```ini
 WA_FILES=~/Documents/WhatsApp
 WA_PORT=7000
+WA_UPDATE_DAYS=7
 ```
 
 For a single start as an environment variable, which takes precedence:

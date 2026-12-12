@@ -1,4 +1,5 @@
-# Builds the Arch, Debian and RPM packages for every pull request.
+# Tests the container and builds the Arch, Debian and RPM packages for every pull
+# request.
 # release.yml calls this with the new version before publishing it.
 name: Packages
 
@@ -33,6 +34,21 @@ jobs:
               echo "::error::The sources contain the account name."
               exit 1
           fi
+
+  container:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [podman, docker]
+    name: container (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start, update and stop
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: ./.github/scripts/test-container.sh
 
   build:
     strategy:

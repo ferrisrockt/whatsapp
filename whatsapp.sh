@@ -6,6 +6,7 @@ IMAGE=localhost/whatsapp-web
 NAME=whatsapp-web
 VOLUME=whatsapp-web-data
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/whatsapp-web.conf
+STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/whatsapp-web
 
 # Installed as an Arch package the command is whatsapp-web, otherwise ./whatsapp.sh
 self=${0#/usr/bin/}
@@ -21,17 +22,19 @@ Usage: $self <command>
   url       Show the noVNC address including the password
   logs      Show the container output
   build     Build the image (happens automatically on first start)
-  update    Rebuild the image with the latest Firefox
+  update    Rebuild the image with the latest Firefox now
 
 Settings, as an environment variable or as a NAME=value line in
 $CONFIG:
-  ENGINE        podman or docker (default: whichever is installed)
-  WA_FILES      Shared folder (default: ~/WhatsApp)
-  WA_PORT       noVNC port (default: 6080)
-  WA_BIND       noVNC address (default: 127.0.0.1, this machine only)
+  ENGINE          podman or docker (default: whichever is installed)
+  WA_FILES        Shared folder (default: ~/WhatsApp)
+  WA_PORT         noVNC port (default: 6080)
+  WA_BIND         noVNC address (default: 127.0.0.1, this machine only)
+  WA_UPDATE_DAYS  Update on start if Firefox is older than this many days
+                  (default: 14, 0 turns it off)
 
 Environment variable only (remembered afterwards):
-  VNC_PASSWORD  Your own noVNC password, 6 to 8 letters/digits
+  VNC_PASSWORD    Your own noVNC password, 6 to 8 letters/digits
 EOF
 }
 
@@ -52,7 +55,7 @@ load_config() {
         while IFS='=' read -r key value || [[ -n $key ]]; do
             case $key in
                 '' | '#'*) ;;
-                ENGINE | WA_FILES | WA_PORT | WA_BIND)
+                ENGINE | WA_FILES | WA_PORT | WA_BIND | WA_UPDATE_DAYS)
                     [[ -n ${!key:-} ]] || printf -v "$key" '%s' "${value/#\~\//$HOME/}"
                     ;;
                 *) die "Unknown setting '$key' in $CONFIG." ;;
@@ -62,6 +65,8 @@ load_config() {
     WA_PORT=${WA_PORT:-6080}
     WA_BIND=${WA_BIND:-127.0.0.1}
     WA_FILES=${WA_FILES:-$HOME/WhatsApp}
+    WA_UPDATE_DAYS=${WA_UPDATE_DAYS:-14}
+    [[ $WA_UPDATE_DAYS =~ ^(0|[1-9][0-9]{0,4})$ ]] || die "WA_UPDATE_DAYS must be a number of days."
 }
 
 # When run by root (e.g. on a server) the app still runs as UID 1000.
@@ -94,11 +99,62 @@ recipe() {
     )
 }
 
+image_id() {
+    "$ENGINE" image inspect -f '{{.Id}}' "$IMAGE" 2>/dev/null || true
+}
+
+# Removes an image that has been replaced by a newer one. Fails harmlessly while a
+# container still uses it, remove_container takes care of it then.
+remove_old_image() {
+    local current
+    current=$(image_id)
+    if [[ -n $1 && -n $current && $1 != "$current" ]]; then
+        "$ENGINE" image rm "$1" >/dev/null 2>&1 || true
+    fi
+}
+
 build() {
+    local previous
+    previous=$(image_id)
     "$ENGINE" build "$@" \
         --label "whatsapp-web.recipe=$(recipe)" \
         --build-arg "APP_UID=$app_uid" --build-arg "APP_GID=$app_gid" \
-        -t "$IMAGE" -f "$here/Containerfile" "$here"
+        -t "$IMAGE" -f "$here/Containerfile" "$here" || return 1
+    remove_old_image "$previous"
+}
+
+update() {
+    build --pull --no-cache
+}
+
+# Runs detached from start_update_if_old.
+update_in_background() {
+    exec >"$STATE_DIR/update.log" 2>&1
+    if update; then
+        info "Update ready. It will be used the next time you start WhatsApp."
+    else
+        info "The update failed and will be tried again on the next start. Details: $STATE_DIR/update.log"
+        return 1
+    fi
+}
+
+# Rebuilds the image in the background if its Firefox is too old. The running
+# container keeps its image, the next start uses the new one.
+start_update_if_old() {
+    ((WA_UPDATE_DAYS > 0)) || return 0
+
+    local installed
+    installed=$("$ENGINE" exec "$NAME" cat /etc/whatsapp/installed 2>/dev/null || true)
+    [[ $installed =~ ^[0-9]+$ ]] || return 0
+    (($(date +%s) - installed > WA_UPDATE_DAYS * 86400)) || return 0
+
+    echo "Firefox is older than $WA_UPDATE_DAYS days, updating in the background." >&2
+    mkdir -p "$STATE_DIR"
+    # flock: only one update at a time. --close keeps the lock from being inherited
+    # by processes that Podman leaves running.
+    setsid --fork flock --nonblock --close "$STATE_DIR/update.lock" \
+        "${BASH_SOURCE[0]}" update-in-background \
+        </dev/null >/dev/null 2>&1
 }
 
 is_running() {
@@ -106,9 +162,11 @@ is_running() {
 }
 
 remove_container() {
-    if "$ENGINE" container inspect "$NAME" >/dev/null 2>&1; then
+    local image
+    if image=$("$ENGINE" container inspect -f '{{.Image}}' "$NAME" 2>/dev/null); then
         "$ENGINE" stop "$NAME" >/dev/null
         "$ENGINE" rm "$NAME" >/dev/null
+        remove_old_image "$image"
     fi
 }
 
@@ -199,7 +257,10 @@ start_novnc() {
     "$ENGINE" run "${options[@]}" "$IMAGE" >/dev/null
 
     for _ in {1..40}; do
-        print_url && return
+        if print_url; then
+            start_update_if_old
+            return
+        fi
         sleep 0.5
     done
     show_logs_and_die "noVNC did not start, see the output above."
@@ -287,6 +348,7 @@ start_desktop() {
     sleep 3
     is_running || show_logs_and_die "The window could not be opened, see the output above."
     echo "WhatsApp is running. Close the window or run '$self stop' to quit."
+    start_update_if_old
 }
 
 command=${1:-help}
@@ -295,7 +357,7 @@ case $command in
         usage
         exit 0
         ;;
-    novnc | desktop | stop | url | logs | build | update)
+    novnc | desktop | stop | url | logs | build | update | update-in-background)
         load_config
         find_engine
         ;;
@@ -313,7 +375,8 @@ case $command in
     logs) "$ENGINE" logs "$NAME" ;;
     build) build ;;
     update)
-        build --pull --no-cache
+        update
         echo "Done. Quit and restart WhatsApp to use the new version."
         ;;
+    update-in-background) update_in_background ;;
 esac

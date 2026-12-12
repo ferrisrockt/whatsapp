@@ -32,7 +32,11 @@ Set it under "Labels" on the right-hand side of the pull request. You can change
 ## Checks on a pull request
 
 - **release label** passes when exactly one release label is set. It is mandatory.
-- **lint** and **build** check the scripts and build, install and run the packages on Arch, Debian and Fedora. They are not mandatory, but should be green before you merge.
+- **lint** checks the scripts.
+- **container** builds the image with Podman and Docker, starts WhatsApp Web and tests the automatic update.
+- **build** builds, installs and runs the packages on Arch, Debian and Fedora.
+
+Only the label is mandatory, but all checks should be green before you merge.
 
 Sources and packages must not contain account names or local paths. The checks look for the repository owner's account name and, in the packages, for paths below `/home`.
 
@@ -53,9 +57,10 @@ Sources and packages must not contain account names or local paths. The checks l
 | File | Purpose |
 |---|---|
 | `.github/workflows/release-label.yml` | checks the label |
-| `.github/workflows/packages.yml` | checks the scripts, builds and tests the packages |
+| `.github/workflows/packages.yml` | checks the scripts, tests the container, builds and tests the packages |
 | `.github/workflows/release.yml` | determines the version, creates the tag and publishes the release |
 | `.github/scripts/next-version.sh` | works out the next version from the last tag and the labels |
+| `.github/scripts/test-container.sh` | tests the container and the automatic update |
 | `packaging/set-version.sh` | writes the version into the package |
 
 The label check is mandatory because of the rule "Require release label" under Settings → Rules → Rulesets. It also blocks direct pushes to `main`.

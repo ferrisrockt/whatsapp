@@ -9,6 +9,8 @@ ARG APP_GID=1000
 
 # libavcodec61: videos (H.264/AAC), libpulse0: sound, tzdata: correct times,
 # x11-xkb-utils and xkb-data: keyboard layout, Xtigervnc does not start without it
+# /etc/whatsapp/installed: when Firefox was installed, for the automatic update. It
+# has to be written in the same step, so that a cached step keeps its real date.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         firefox-esr \
@@ -27,7 +29,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         websockify \
         x11-xkb-utils \
         xkb-data \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir /etc/whatsapp \
+    && date +%s > /etc/whatsapp/installed
 
 # Fails the build right away if a package puts something in an unexpected place.
 RUN for bin in firefox-esr openbox Xtigervnc xkbcomp vncpasswd websockify tini flock; do \
