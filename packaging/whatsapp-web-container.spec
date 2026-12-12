@@ -4,7 +4,6 @@ Version:    %{pkgver}
 Release:    %{pkgrel}
 Summary:    %{pkgdesc}
 License:    MIT
-URL:        https://github.com/ferrisrockt/whatsapp
 BuildArch:  noarch
 
 Requires:   bash

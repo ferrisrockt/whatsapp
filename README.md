@@ -7,22 +7,13 @@ Firefox with the official WhatsApp Web as a Podman/Docker image for Linux. There
 
 ## Install as a package
 
-Build the package for your distribution, then install it:
+Download the package for your distribution from the [releases](../../releases), then install it:
 
 ```bash
-# Arch
-cd packaging && makepkg -si
-
-# Debian, Ubuntu
-./packaging/build.sh deb
-sudo apt install ./dist/whatsapp-web-container_1.0.0-1_all.deb
-
-# Fedora
-./packaging/build.sh rpm
-sudo dnf install ./dist/whatsapp-web-container-1.0.0-1.noarch.rpm
+sudo pacman -U whatsapp-web-container-*.pkg.tar.zst       # Arch
+sudo apt install ./whatsapp-web-container_*_all.deb       # Debian, Ubuntu
+sudo dnf install ./whatsapp-web-container-*.noarch.rpm    # Fedora
 ```
-
-On Arch, `build.sh` can build all three formats: `./packaging/build.sh arch deb rpm`. It needs the packages `dpkg` and `rpm-tools` for that.
 
 "WhatsApp" then appears in the application menu, and the command is `whatsapp-web` instead of `./whatsapp.sh` everywhere below. The image is built on first start, which takes a few minutes. It is best to run `whatsapp-web desktop` in a terminal the first time so that you can see the progress.
 
@@ -114,6 +105,19 @@ With Docker, use the same commands with `docker` but without `--userns=keep-id`.
 - **No desktop window on X11:** Run `xhost +SI:localuser:$(id -un)` and start again.
 - **"Another container is already using this profile":** A second container is running with the same volume. `podman ps` shows it.
 - **Anything else:** `./whatsapp.sh logs`
+
+## Building the packages
+
+`./packaging/build.sh arch|deb|rpm` builds into `dist/`. On Arch it can build all three formats if `dpkg` and `rpm-tools` are installed.
+
+GitHub builds all packages on every push. To publish a release, set `pkgver` in `packaging/PKGBUILD` and push a matching tag:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+To share packages, use the ones from GitHub. Running `makepkg` directly writes your local folder path into the package.
 
 ## License
 

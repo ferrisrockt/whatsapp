@@ -9,7 +9,6 @@ pkgver=1.0.0
 pkgrel=1
 pkgdesc='WhatsApp Web as a standalone window in a Podman container'
 arch=('any')
-url='https://github.com/ferrisrockt/whatsapp'
 license=('MIT')
 depends=('bash' 'podman')
 optdepends=('libnotify: notifications when started from the application menu'

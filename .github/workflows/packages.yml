@@ -1,0 +1,102 @@
+# Builds the Arch, Debian and RPM packages on every push.
+# Pushing a tag such as v1.0.0 also publishes them as a release.
+name: Packages
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the scripts
+        run: |
+          shellcheck -x whatsapp.sh files/entrypoint.sh packaging/*.sh
+          shellcheck -s bash -e SC2034,SC2154 packaging/PKGBUILD
+      - name: Check that the account name is not in the sources
+        run: |
+          if git grep -niF -e "$GITHUB_REPOSITORY_OWNER"; then
+              echo "::error::The sources contain the account name."
+              exit 1
+          fi
+      - name: Check that the tag matches the package version
+        if: github.ref_type == 'tag'
+        run: |
+          source packaging/PKGBUILD
+          if [[ $GITHUB_REF_NAME != "v$pkgver" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match version $pkgver in packaging/PKGBUILD."
+              exit 1
+          fi
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - format: arch
+            container: archlinux:base-devel
+            # makepkg refuses to run as root.
+            prepare: |
+              pacman -Syu --noconfirm
+              useradd builder
+              chown -R builder .
+            build: runuser -u builder -- ./packaging/build.sh arch
+            install: pacman -U --noconfirm dist/*.pkg.tar.zst
+          - format: deb
+            container: debian:stable
+            prepare: apt-get update
+            build: ./packaging/build.sh deb
+            install: apt-get install -y ./dist/*.deb
+          - format: rpm
+            container: fedora:latest
+            prepare: dnf install -y rpm-build
+            build: ./packaging/build.sh rpm
+            install: dnf install -y ./dist/*.rpm
+    name: build (${{ matrix.format }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.container }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Prepare
+        run: ${{ matrix.prepare }}
+      - name: Build
+        run: ${{ matrix.build }}
+      - name: Install with dependencies and run
+        run: |
+          ${{ matrix.install }}
+          whatsapp-web help
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.format }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: [lint, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      # No --generate-notes: it would list account names.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
+              --title "$GITHUB_REF_NAME" \
+              --notes "Packages for Arch, Debian/Ubuntu and Fedora. See the README for installation."
