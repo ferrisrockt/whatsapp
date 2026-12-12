@@ -110,19 +110,11 @@ With Docker, use the same commands with `docker` but without `--userns=keep-id`.
 
 `./packaging/build.sh arch|deb|rpm` builds into `dist/`. On Arch it can build all three formats if `dpkg` and `rpm-tools` are installed.
 
-GitHub builds all packages on every push. To share packages, use the ones from GitHub. Running `makepkg` directly writes your local folder path into the package.
+GitHub builds all packages for every pull request. To share packages, use the ones from GitHub. Running `makepkg` directly writes your local folder path into the package.
 
-## Releasing a new version
+## Contributing
 
-On GitHub, open Actions → Release → Run workflow and choose which part of the version to raise:
-
-- **patch** (1.0.0 → 1.0.1): fixes
-- **minor** (1.0.0 → 1.1.0): new features
-- **major** (1.0.0 → 2.0.0): changes that require users to do something
-
-The same from a terminal: `gh workflow run release.yml -f bump=patch`
-
-GitHub then builds and tests all packages, raises `pkgver`, creates the tag and publishes the release. If a build fails, nothing is changed or published.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how a change becomes a new release.
 
 ## License
 
