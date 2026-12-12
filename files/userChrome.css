@@ -1,0 +1,10 @@
+/* Hides the browser bars so that WhatsApp feels like a standalone app. */
+#PersonalToolbar {
+  visibility: collapse !important;
+}
+
+/* With more than one tab, i.e. after clicking a link, the tab and address bars
+   stay visible: to get back to WhatsApp and to see which site you landed on. */
+:root:not(:has(.tabbrowser-tab ~ .tabbrowser-tab)) :is(#TabsToolbar, #nav-bar) {
+  visibility: collapse !important;
+}

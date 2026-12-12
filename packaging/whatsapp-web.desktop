@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=WhatsApp
+GenericName=Messenger
+Comment=WhatsApp Web in a container
+Exec=whatsapp-web desktop
+Icon=whatsapp-web
+Terminal=false
+StartupNotify=false
+StartupWMClass=whatsapp-web
+Categories=Network;InstantMessaging;
+Keywords=Chat;Messenger;
