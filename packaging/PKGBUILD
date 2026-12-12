@@ -5,7 +5,7 @@
 #
 # build.sh reads the name, version and description for all packages from here.
 pkgname=whatsapp-web-container
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc='WhatsApp Web as a standalone window in a Podman container'
 arch=('any')
