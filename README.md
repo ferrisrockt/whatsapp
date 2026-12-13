@@ -1,9 +1,13 @@
-# WhatsApp Web in a container
+# Isolated WhatsApp Web for Linux
 
-Firefox with the official WhatsApp Web as a Podman/Docker image for Linux. There are two modes:
+Run the official WhatsApp Web in its own Firefox container instead of mixing it with your everyday browser. The dedicated browser profile keeps your WhatsApp session, cookies, and browsing environment separate from your regular Firefox or other browser.
 
-- **noVNC:** Use it in your browser, even on a server without a display. No sound.
-- **Desktop:** A window of its own without browser bars on the Linux desktop (Wayland or X11), with sound.
+The container can run with **Podman** or **Docker** on Linux. Choose the mode that fits your setup:
+
+- **noVNC:** Open WhatsApp in a browser tab, including on a headless server. No sound.
+- **Desktop:** Use WhatsApp in its own application window without browser bars, with sound, on a Linux desktop (Wayland or X11).
+
+This is a practical way to keep WhatsApp Web separate from your normal browsing environment, while still using the official web app. Containerization is not a complete security boundary: desktop mode needs access to parts of your graphical session, and the level of isolation depends on your host and configuration. See [Security](#security) for the important details.
 
 ## Install as a package
 
